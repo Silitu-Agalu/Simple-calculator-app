@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Calculator</title>
+    <link rel="stylesheet" href="modcss.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+</head>
+
+<body>
+   <div class="main-wrapper">
+    <div class="container">
+      <div class="header">
+        <h1><i class="fas fa-calculator"></i> Advanced Calculator</h1>
+        <button class="history-toggle" id="historyToggle" title="Toggle History">
+          <i class="fas fa-history"></i>
+        </button>
+      </div>
+
+      <div class="display-area">
+        <div class="previous-operand" id="previousOperand"></div>
+        <input type="text" id="input-area" placeholder="0" readonly>
+      </div>
+
+      <form action="" class="frm">
+        <div class="button-grid">
+          <!-- First Row: Function buttons -->
+          <button type="button" class="btn function">π</button>
+          <button type="button" class="btn function">e</button>
+          <button type="button" class="btn function">sin</button>
+          <button type="button" class="btn function">cos</button>
+
+          <!-- Second Row: Numbers 1-4 -->
+          <button type="button" class="btn">1</button>
+          <button type="button" class="btn">2</button>
+          <button type="button" class="btn">3</button>
+          <button type="button" class="btn operator">÷</button>
+
+          <!-- Third Row: Numbers 5-8 -->
+          <button type="button" class="btn">5</button>
+          <button type="button" class="btn">6</button>
+          <button type="button" class="btn">7</button>
+          <button type="button" class="btn operator">×</button>
+
+          <!-- Fourth Row: Numbers 9-0 -->
+          <button type="button" class="btn">8</button>
+          <button type="button" class="btn">9</button>
+          <button type="button" class="btn">0</button>
+          <button type="button" class="btn operator">−</button>
+
+          <!-- Fifth Row: Scientific -->
+          <button type="button" class="btn function">√</button>
+          <button type="button" class="btn function">x²</button>
+          <button type="button" class="btn function">x³</button>
+          <button type="button" class="btn operator">+</button>
+
+          <!-- Sixth Row: More functions -->
+          <button type="button" class="btn function">³√</button>
+          <button type="button" class="btn function">x^y</button>
+          <button type="button" class="btn function">!</button>
+          <button type="button" class="btn delet">⌫</button>
+
+          <!-- Seventh Row: Decimal and equals -->
+          <button type="button" class="btn function">%</button>
+          <button type="button" class="btn">.</button>
+          <button type="button" class="btn clear">C</button>
+          <button type="button" class="btn equals">=</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- History Panel -->
+    <div class="history-panel" id="historyPanel">
+      <div class="history-header">
+        <h3>Calculation History</h3>
+        <button class="clear-history" id="clearHistory" title="Clear History">
+          <i class="fas fa-trash"></i>
+        </button>
+      </div>
+      <div class="history-list" id="historyList">
+        <p class="empty-history">No history yet</p>
+      </div>
+    </div>
+   </div>
+
+    <script>
+        const input = document.getElementById("input-area");
+        const previousOperand = document.getElementById("previousOperand");
+        const container = document.querySelector(".container");
+        const historyPanel = document.getElementById("historyPanel");
+        const historyToggle = document.getElementById("historyToggle");
+        const historyList = document.getElementById("historyList");
+        const clearHistoryBtn = document.getElementById("clearHistory");
+
+        let currentValue = "";
+        let previousValue = "";
+        let operation = null;
+        let shouldResetInput = false;
+        let history = JSON.parse(localStorage.getItem("calcHistory")) || [];
+
+        // Update display
+        function updateDisplay() {
+          input.value = currentValue || "0";
+        }
+
+        // Add to history
+        function addToHistory(expression, result) {
+          history.unshift({ expression, result, timestamp: new Date().toLocaleTimeString() });
+          if (history.length > 10) history.pop();
+          localStorage.setItem("calcHistory", JSON.stringify(history));
+          renderHistory();
+        }
+
+        // Render history
+        function renderHistory() {
+          if (history.length === 0) {
+            historyList.innerHTML = '<p class="empty-history">No history yet</p>';
+            return;
+          }
+          historyList.innerHTML = history.map((item, idx) => `
+            <div class="history-item" data-index="${idx}">
+              <span class="history-expr">${item.expression}</span>
+              <span class="history-result">${item.result}</span>
+              <span class="history-time">${item.timestamp}</span>
+            </div>
+          `).join("");
+        }
+
+        // Clear history
+        function clearHistory() {
+          history = [];
+          localStorage.removeItem("calcHistory");
+          renderHistory();
+        }
+
+        // History toggle
+        historyToggle.addEventListener("click", () => {
+          historyPanel.classList.toggle("show");
+        });
+
+        clearHistoryBtn.addEventListener("click", clearHistory);
+
+        // Click on history item
+        historyList.addEventListener("click", (e) => {
+          const item = e.target.closest(".history-item");
+          if (item) {
+            const idx = item.dataset.index;
+            currentValue = history[idx].result.toString();
+            shouldResetInput = true;
+            updateDisplay();
+          }
+        });
+
+        // Event Delegation for buttons
+        container.addEventListener("click", (e) => {
+          const btn = e.target.closest(".btn");
+          if (!btn) return;
+
+          const value = btn.textContent.trim();
+
+          // Clear
+          if (btn.classList.contains("clear")) {
+            currentValue = "";
+            previousValue = "";
+            operation = null;
+            previousOperand.textContent = "";
+            updateDisplay();
+            return;
+          }
+
+          // Backspace
+          if (btn.classList.contains("delet")) {
+            currentValue = currentValue.slice(0, -1);
+            updateDisplay();
+            return;
+          }
+
+          // Numbers
+          if (!isNaN(value)) {
+            if (shouldResetInput) {
+              currentValue = value;
+              shouldResetInput = false;
+            } else {
+              currentValue += value;
+            }
+            updateDisplay();
+            return;
+          }
+
+          // Decimal
+          if (value === ".") {
+            if (!currentValue.includes(".")) {
+              currentValue += ".";
+              updateDisplay();
+            }
+            return;
+          }
+
+          // Operators
+          if (["+", "−", "×", "÷"].includes(value)) {
+            if (previousValue && currentValue && operation) {
+              calculate();
+            }
+            operation = value === "−" ? "-" : value === "×" ? "*" : value === "÷" ? "/" : "+";
+            previousValue = currentValue;
+            previousOperand.textContent = `${currentValue} ${value}`;
+            currentValue = "";
+            return;
+          }
+
+          // Square root
+          if (value === "√") {
+            let num = parseFloat(currentValue);
+            if (!isNaN(num)) {
+              currentValue = Math.sqrt(num).toString();
+              updateDisplay();
+            }
+            return;
+          }
+
+          // Cube root
+          if (value === "³√") {
+            let num = parseFloat(currentValue);
+            if (!isNaN(num)) {
+              currentValue = Math.cbrt(num).toString();
+              updateDisplay();
+            }
+            return;
+          }
+
+          // Square
+          if (value === "x²") {
+            let num = parseFloat(currentValue);
+            if (!isNaN(num)) {
+              currentValue = (num * num).toString();
+              updateDisplay();
+            }
+            return;
+          }
+
+          // Cube
+          if (value === "x³") {
+            let num = parseFloat(currentValue);
+            if (!isNaN(num)) {
+              currentValue = (num * num * num).toString();
+              updateDisplay();
+            }
+            return;
+          }
+
+          // Power (x^y)
+          if (value === "x^y") {
+            if (currentValue) {
+              operation = "^";
+              previousValue = currentValue;
+              previousOperand.textContent = `${currentValue}^`;
+              currentValue = "";
+            }
+            return;
+          }
+
+          // Percentage
+          if (value === "%") {
+            let num = parseFloat(currentValue);
+            if (!isNaN(num)) {
+              currentValue = (num / 100).toString();
+              updateDisplay();
+            }
+            return;
+          }
+
+          // Factorial
+          if (value === "!") {
+            let num = parseInt(currentValue);
+            if (!isNaN(num) && num >= 0 && num <= 170) {
+              let result = 1;
+              for (let i = 2; i <= num; i++) result *= i;
+              currentValue = result.toString();
+              updateDisplay();
+            }
+            return;
+          }
+
+          // Pi
+          if (value === "π") {
+            currentValue = Math.PI.toString();
+            shouldResetInput = true;
+            updateDisplay();
+            return;
+          }
+
+          // Euler's number
+          if (value === "e") {
+            currentValue = Math.E.toString();
+            shouldResetInput = true;
+            updateDisplay();
+            return;
+          }
+
+          // Sine
+          if (value === "sin") {
+            let num = parseFloat(currentValue);
+            if (!isNaN(num)) {
+              currentValue = Math.sin(num * Math.PI / 180).toString();
+              updateDisplay();
+            }
+            return;
+          }
+
+          // Cosine
+          if (value === "cos") {
+            let num = parseFloat(currentValue);
+            if (!isNaN(num)) {
+              currentValue = Math.cos(num * Math.PI / 180).toString();
+              updateDisplay();
+            }
+            return;
+          }
+
+          // Equals
+          if (btn.classList.contains("equals")) {
+            calculate();
+            return;
+          }
+        });
+
+        // Calculate
+        function calculate() {
+          if (!previousValue || !operation || !currentValue) return;
+
+          let result;
+          const prev = parseFloat(previousValue);
+          const current = parseFloat(currentValue);
+
+          switch (operation) {
+            case "+": result = prev + current; break;
+            case "-": result = prev - current; break;
+            case "*": result = prev * current; break;
+            case "/": result = current === 0 ? "Error" : prev / current; break;
+            case "^": result = Math.pow(prev, current); break;
+            default: return;
+          }
+
+          const expression = `${previousValue} ${operation === "*" ? "×" : operation === "/" ? "÷" : operation === "^" ? "^" : operation} ${currentValue}`;
+          addToHistory(expression, result);
+
+          currentValue = result.toString();
+          operation = null;
+          previousValue = "";
+          previousOperand.textContent = "";
+          shouldResetInput = true;
+          updateDisplay();
+        }
+
+        // Keyboard support
+        document.addEventListener("keydown", (e) => {
+          if (/\d/.test(e.key)) {
+            if (shouldResetInput) {
+              currentValue = e.key;
+              shouldResetInput = false;
+            } else {
+              currentValue += e.key;
+            }
+            updateDisplay();
+          } else if (e.key === ".") {
+            if (!currentValue.includes(".")) {
+              currentValue += ".";
+              updateDisplay();
+            }
+          } else if (e.key === "+" || e.key === "-" || e.key === "*" || e.key === "/") {
+            if (previousValue && currentValue && operation) calculate();
+            operation = e.key;
+            previousValue = currentValue;
+            previousOperand.textContent = `${currentValue} ${e.key === "*" ? "×" : e.key === "/" ? "÷" : e.key}`;
+            currentValue = "";
+          } else if (e.key === "Enter" || e.key === "=") {
+            e.preventDefault();
+            calculate();
+          } else if (e.key === "Backspace") {
+            currentValue = currentValue.slice(0, -1);
+            updateDisplay();
+          } else if (e.key === "Escape") {
+            currentValue = "";
+            previousValue = "";
+            operation = null;
+            previousOperand.textContent = "";
+            updateDisplay();
+          }
+        });
+
+        // Initialize
+        renderHistory();
+        updateDisplay();
+    </script>
+
+    </script>
+</body>
+</html>
